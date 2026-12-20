@@ -1,0 +1,1 @@
+* Fixed `InsertBinaryAsync` using the caller's `InsertOptions.QueryId` for the internal schema probe `SELECT ... WHERE 1=0` query, so it no longer shows up in `system.query_log` under the user's query id. The probe now runs with no query id, while INSERT batches keep using `{queryId}-{n}` ids (#624).

@@ -86,11 +86,17 @@ internal class SchemaResolver
     private async Task<(string[] names, ClickHouseType[] types)> LoadAsync(
         string table, QueryOptions options, IEnumerable<string> columns = null)
     {
+        // The schema probe query (SELECT ... WHERE 1=0) must not inherit the caller's QueryId,
+        // otherwise it shows up in system.query_log under the user's id and crowds out the real
+        // INSERT batches, which use {QueryId}-{n} ids (#624). Clear QueryId while keeping every
+        // other setting (database, roles, custom settings, headers, etc.) intact.
+        var probeOptions = options is null ? null : options.WithQueryId(null);
+
         var columnsExpr = columns == null || !columns.Any()
             ? "*"
             : string.Join(",", columns.Select(c => c.EncloseColumnName()));
         using var reader = (ClickHouseDataReader)await client.ExecuteReaderAsync(
-            $"SELECT {columnsExpr} FROM {table} WHERE 1=0", null, options).ConfigureAwait(false);
+            $"SELECT {columnsExpr} FROM {table} WHERE 1=0", null, probeOptions).ConfigureAwait(false);
         var types = reader.GetClickHouseColumnTypes();
         var names = reader.GetColumnNames().Select(c => c.EncloseColumnName()).ToArray();
         return (names, types);
